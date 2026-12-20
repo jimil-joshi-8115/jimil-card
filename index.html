@@ -35,6 +35,8 @@
   --text:#eaf2fa;
   --dim:#8193a8;
   --hairline:rgba(255,255,255,.07);
+  --flip:.75s;                  /* flip animation length */
+  --flip-half:.375s;            /* halfway point (= half of --flip) */
 }
 
 *{margin:0;padding:0;box-sizing:border-box}
@@ -88,14 +90,29 @@ body::after{ /* film grain */
 .inner{
   position:absolute;inset:0;
   transform-style:preserve-3d;
-  transition:transform .75s cubic-bezier(.2,.75,.25,1);
+  /* slight overshoot at the end makes the turn feel physical */
+  transition:transform var(--flip) cubic-bezier(.22,.8,.25,1.05);
 }
 .card.flipped .inner{transform:rotateY(180deg)}
+
+/* lift + glow pulse while the card is turning (class added by JS on each flip) */
+.card.flipping{animation:cardPop var(--flip) cubic-bezier(.22,.8,.25,1.05)}
+@keyframes cardPop{
+  0%  {transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) scale(1)}
+  45% {transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) scale(1.06) translateY(-1.5%)}
+  100%{transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) scale(1)}
+}
+.card.flipping .face{
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.07),
+    0 26px 52px rgba(0,0,0,.7),
+    0 0 60px rgba(56,189,248,.34);
+}
 
 /* Some WebKit builds ignore backface-visibility on 3D-flipped elements, showing
    both faces at once (mirrored text). Swapping visibility at the halfway point
    of the turn makes the flip correct in every engine, with the same animation. */
-.front,.back{transition:visibility 0s linear .375s}
+.front,.back{transition:visibility 0s linear var(--flip-half)}
 .back{visibility:hidden}
 .card.flipped .front{visibility:hidden}
 .card.flipped .back{visibility:visible}
@@ -118,6 +135,7 @@ body::after{ /* film grain */
     inset 0 1px 0 rgba(255,255,255,.07),
     0 calc(14px + var(--lift,0)*26px) calc(24px + var(--lift,0)*46px) rgba(0,0,0,.68),
     0 0 calc(34px + var(--lift,0)*30px) rgba(56,189,248,calc(.10 + var(--lift,0)*.14));
+  transition:box-shadow .4s ease;
 }
 .face::before{ /* film grain */
   content:"";position:absolute;inset:0;z-index:3;pointer-events:none;opacity:.06;border-radius:inherit;
@@ -250,9 +268,12 @@ body::after{ /* film grain */
 .hint.gone{opacity:0}
 
 @media (prefers-reduced-motion:reduce){
-  *{transition-duration:.01ms!important;transition-delay:0s!important}
+  /* Keep the user-triggered flip (just shorter and without the scale pop),
+     drop only the ambient loops and pointer tilt. */
+  :root{--flip:.55s;--flip-half:.275s}
   .sheen{display:none}
   .avatar::before{animation:none}
+  .card.flipping{animation:none}
 }
 </style>
 </head>
@@ -386,9 +407,16 @@ function wire(){
     back.inert  = !on;
     if (moveFocus) (on ? flipBack : flipFront).focus({ preventScroll:true });
   }
+  let popTimer;
   function toggle(moveFocus){
     setFlipped(!card.classList.contains("flipped"), moveFocus);
     hint.classList.add("gone");
+    /* restart the lift/glow pulse on every flip (even if tapped mid-turn) */
+    card.classList.remove("flipping");
+    void card.offsetWidth;
+    card.classList.add("flipping");
+    clearTimeout(popTimer);
+    popTimer = setTimeout(() => card.classList.remove("flipping"), 820);
   }
 
   /* native <button> fires click on mouse, tap, Enter and Space */
