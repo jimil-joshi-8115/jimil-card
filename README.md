@@ -47,13 +47,13 @@ npx --yes vercel --prod
 
 **Option C — Drag & drop:** go to <https://vercel.com/new>, drag the `jimil-card` folder onto the page, deploy.
 
-### After you get your URL
+### Live URL
 
-In `index.html`, replace `YOUR-CARD-URL` in these tags so link previews work on WhatsApp / Instagram / LinkedIn:
+Deployed at <https://jimil-card.vercel.app>. Link previews (WhatsApp / Instagram / LinkedIn) use the absolute URLs in these tags — update them if you ever move to a custom domain:
 
 ```html
-<meta property="og:url"   content="https://YOUR-CARD-URL.vercel.app/">
-<meta property="og:image" content="https://YOUR-CARD-URL.vercel.app/photo.jpg">
+<meta property="og:url"   content="https://jimil-card.vercel.app/">
+<meta property="og:image" content="https://jimil-card.vercel.app/photo.jpg">
 ```
 
 ## Behaviour
