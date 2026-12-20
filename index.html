@@ -39,6 +39,7 @@
 
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{height:100%;overscroll-behavior:none}
+@supports (height:100dvh){ body{height:100dvh} }
 body{
   background:
     radial-gradient(52% 42% at 50% 42%,rgba(56,189,248,.14),rgba(56,189,248,.04) 55%,transparent 78%),
@@ -46,6 +47,7 @@ body{
   display:grid;place-items:center;
   overflow:hidden;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  -webkit-text-size-adjust:100%;text-size-adjust:100%;
   font-family:"Space Grotesk",system-ui,-apple-system,sans-serif;
 }
 body::before{ /* faint HUD grid across the room */
@@ -71,13 +73,17 @@ body::after{ /* film grain */
 /* ---------- card shell ---------- */
 .card{
   position:relative;
-  width:min(88vw,380px);
+  /* also cap by height so it never collides with the hint on short screens (landscape phones) */
+  width:min(88vw,380px,calc(64vh * 1.586));
   aspect-ratio:1.586;
   transform-style:preserve-3d;
   transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));
   container-type:inline-size;
   touch-action:none;
   -webkit-tap-highlight-color:transparent;
+}
+@supports (height:100dvh){
+  .card{width:min(88vw,380px,calc(64dvh * 1.586))}
 }
 .inner{
   position:absolute;inset:0;
@@ -86,12 +92,23 @@ body::after{ /* film grain */
 }
 .card.flipped .inner{transform:rotateY(180deg)}
 
+/* Some WebKit builds ignore backface-visibility on 3D-flipped elements, showing
+   both faces at once (mirrored text). Swapping visibility at the halfway point
+   of the turn makes the flip correct in every engine, with the same animation. */
+.front,.back{transition:visibility 0s linear .375s}
+.back{visibility:hidden}
+.card.flipped .front{visibility:hidden}
+.card.flipped .back{visibility:visible}
+
 /* ---------- metal faces ---------- */
 .face{
   position:absolute;inset:0;
   border-radius:20px;
-  overflow:hidden;
+  /* NOTE: no overflow:hidden here — Safari/WebKit ignores backface-visibility on
+     rotated elements that clip their overflow, making both faces show at once.
+     The sheen is clipped by .clip inside instead. */
   backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  transform-style:flat;
   border:1px solid var(--edge);
   background:
     radial-gradient(130% 170% at 28% 10%,rgba(125,211,252,.11),transparent 52%),
@@ -103,13 +120,15 @@ body::after{ /* film grain */
     0 0 calc(34px + var(--lift,0)*30px) rgba(56,189,248,calc(.10 + var(--lift,0)*.14));
 }
 .face::before{ /* film grain */
-  content:"";position:absolute;inset:0;z-index:3;pointer-events:none;opacity:.06;
+  content:"";position:absolute;inset:0;z-index:3;pointer-events:none;opacity:.06;border-radius:inherit;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 .face::after{ /* machined inner frame */
   content:"";position:absolute;inset:8px;border:1px solid rgba(255,255,255,.05);
   border-radius:14px;pointer-events:none;z-index:3;
 }
+/* clips the moving sheen to the rounded face without clipping the face itself */
+.clip{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
 .back{transform:rotateY(180deg);display:flex;flex-direction:column;padding:4.6cqw 6.6cqw 4.2cqw}
 
 /* corner brackets */
@@ -129,6 +148,7 @@ body::after{ /* film grain */
 /* metallic sheen — autonomous loop: glide, rest, repeat */
 .sheen{
   position:absolute;inset:-45%;z-index:2;pointer-events:none;mix-blend-mode:screen;
+  will-change:transform;
   background:linear-gradient(115deg,
     transparent 42%,rgba(186,230,253,.06) 46%,
     rgba(214,240,255,.34) 50%,rgba(186,230,253,.06) 54%,transparent 58%);
@@ -200,7 +220,7 @@ body::after{ /* film grain */
 .rows{margin-top:1.3cqw;display:flex;flex-direction:column;position:relative;z-index:7}
 .row{
   display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:3.1cqw;
-  padding:1.6cqw 0;border-bottom:1px solid var(--hairline);
+  padding:1.5cqw 0;border-bottom:1px solid var(--hairline);
   color:inherit;text-decoration:none;transition:transform .25s ease;
 }
 .row.cv .ric{color:var(--cy)}
@@ -223,14 +243,14 @@ body::after{ /* film grain */
   letter-spacing:.36em;text-indent:.36em;color:rgba(129,147,168,.6)}
 
 /* ---------- flip hint ---------- */
-.hint{position:fixed;left:0;right:0;bottom:26px;z-index:2;text-align:center;
+.hint{position:fixed;left:0;right:0;bottom:calc(26px + env(safe-area-inset-bottom,0px));z-index:2;text-align:center;
   font:400 10px "JetBrains Mono",monospace;letter-spacing:.38em;text-indent:.38em;
   text-transform:uppercase;color:var(--dim);opacity:.75;transition:opacity .8s ease;
   pointer-events:none}
 .hint.gone{opacity:0}
 
 @media (prefers-reduced-motion:reduce){
-  *{transition-duration:.01ms!important}
+  *{transition-duration:.01ms!important;transition-delay:0s!important}
   .sheen{display:none}
   .avatar::before{animation:none}
 }
@@ -256,7 +276,7 @@ body::after{ /* film grain */
         <p class="title" id="title">Cybersecurity Analyst</p>
         <span class="rule"></span>
         <p class="quote" id="quote"></p>
-        <div class="sheen"></div>
+        <div class="clip"><div class="sheen"></div></div>
         <i class="tick tl"></i><i class="tick tr"></i><i class="tick bl"></i><i class="tick br"></i>
       </article>
 
@@ -265,7 +285,7 @@ body::after{ /* film grain */
         <header class="bhead"><b>// CONNECT</b><span>TAP TO RETURN</span></header>
         <nav class="rows" id="rows" aria-label="Contact links"></nav>
         <footer class="bfoot" id="bfoot">JIMIL JOSHI</footer>
-        <div class="sheen"></div>
+        <div class="clip"><div class="sheen"></div></div>
         <i class="tick tl"></i><i class="tick tr"></i><i class="tick bl"></i><i class="tick br"></i>
       </article>
 
